@@ -1,0 +1,16 @@
+{
+  "tickers": ["AAPL", "MSFT", "GOOGL"],
+  "estimates": {
+    "AAPL": {
+      "eps_estimate": 2.35,
+      "revenue_estimate": 124500000000
+    },
+    "MSFT": {
+      "eps_estimate": 3.1,
+      "revenue_estimate": 65200000000
+    },
+    "GOOGL": {
+      "eps_estimate": 1.85
+    }
+  }
+}

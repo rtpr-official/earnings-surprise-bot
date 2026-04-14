@@ -1,0 +1,11 @@
+# ============================================================================
+# Earnings Surprise Bot — Python Dependencies
+# ============================================================================
+# Install with:  pip install -r requirements.txt
+# ============================================================================
+
+websocket-client        # WebSocket connection to RTPR's real-time feed
+python-dotenv           # Loads API keys from .env file
+finnhub-python          # Finnhub API client (earnings calendar + estimates)
+pytz                    # Timezone handling (US/Eastern for market hours)
+requests                # HTTP requests (used internally by finnhub-python)
