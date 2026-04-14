@@ -4,6 +4,8 @@
 
 It is a small Python project: you plug in your RTPR API key, pick where estimates come from (Finnhub by default, or other options), run `python main.py`, and read surprise alerts in your terminal.
 
+**Starter project:** This repo is meant to get you running quickly — not as a finished product or trading system. **Clone, fork, and change whatever you want** (parsing rules, alerts, risk checks, data sources). You own your fork and your deployment.
+
 ---
 
 ## Start here if you are new to coding
@@ -412,6 +414,7 @@ earnings-surprise-bot/
 ├── .env                       # Your secrets (not committed to git)
 ├── .gitignore
 ├── requirements.txt
+├── LICENSE
 └── README.md
 ```
 
@@ -474,6 +477,20 @@ For APIs: normal on weekends/holidays or light earnings days. For `json_file`: e
 
 ---
 
+## Disclaimer
+
+**Software “as is.”** This project is provided for education and experimentation. It may contain bugs, miss or mis-parse numbers, use incomplete data, or behave differently than you expect. **We do not warrant** that it is accurate, complete, timely, or fit for any purpose. Use it **at your own risk**.
+
+**Not financial, investment, or trading advice.** Nothing in this repository is a recommendation to buy, sell, or hold any security. Alerts and printed output are **informational only**.
+
+**Your decisions, your responsibility.** You alone are responsible for how you use this code — including any trades, alerts, automations, or compliance with laws and broker rules in your jurisdiction. **You should verify** important figures and strategies with independent sources and, where appropriate, a qualified professional before acting.
+
+**Limitation of liability.** To the maximum extent permitted by law, the authors and contributors are **not liable** for any damages or losses arising from use of this software, including indirect or consequential damages.
+
+The [MIT License](LICENSE) also includes a standard disclaimer of warranty and limitation of liability — read the `LICENSE` file for the full legal text.
+
+---
+
 ## License
 
-MIT — use it however you want.
+This project is licensed under the [MIT License](LICENSE). You may use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, subject to the conditions in that file.
