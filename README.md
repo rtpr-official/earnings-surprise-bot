@@ -447,10 +447,17 @@ If `EARNINGS_PROVIDER=finnhub`, add `FINNHUB_API_KEY` from [finnhub.io](https://
 
 For APIs: normal on weekends/holidays or light earnings days. For `json_file`: ensure `tickers` / `estimates` / array rows include symbols for **today’s** session (the bot does not filter JSON by date — you control what “today” means in your export).
 
+### Bot disconnects when I run another app at the same time
+
+RTPR allows **one active WebSocket connection per API key**. If you start this bot while another application is already connected with the same key (or vice versa), the older connection will be dropped automatically.
+
+**Fix:** Use a separate API key for the bot. You can create an additional account at [rtpr.io/sign-up](https://rtpr.io/sign-up) and put that key in the bot's `.env`. That way both can run at the same time without interfering with each other.
+
 ### WebSocket keeps disconnecting and reconnecting
 
 - Check your internet connection.
 - Make sure your RTPR API key is valid and not expired. Check at [rtpr.io/dashboard](https://rtpr.io/dashboard).
+- If you see close code `4001` in the output, another connection just opened with the same key — see the note above about running multiple apps simultaneously.
 
 ### "python3: command not found" or wrong Python version
 
