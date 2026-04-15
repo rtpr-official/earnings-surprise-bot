@@ -7,12 +7,15 @@ This file handles the entire WebSocket lifecycle:
     3. Receive articles in real time and pass them to your callback
     4. Respond to server pings to keep the connection alive
     5. Automatically reconnect if the connection drops
+    6. Call an optional on_new_day() callback once per day at 5:00 AM ET
+       (so earnings calendar + estimates stay current without a restart)
 
 How it fits in:
     main.py creates an RTPRClient with:
         - Your RTPR API key (from .env)
         - A list of tickers to subscribe to
         - A callback function that receives each article
+        - (Optional) on_new_day — called at 5 AM ET every day to refresh data
 
     Then calls client.run(), which blocks forever, streaming articles
     to your callback as they arrive.
@@ -28,7 +31,9 @@ RTPR WebSocket Protocol (quick reference):
 import json
 import ssl
 import time
+from datetime import date
 
+import pytz
 import websocket
 
 
@@ -45,6 +50,14 @@ INITIAL_RECONNECT_DELAY = 5
 
 # Maximum reconnect delay (caps the exponential backoff).
 MAX_RECONNECT_DELAY = 60
+
+# The bot refreshes the earnings calendar once per day at this hour (US/Eastern).
+# 5 AM ET is before pre-market earnings start (typically 6-7 AM ET) and well
+# before the regular session (9:30 AM ET). Finnhub and FMP calendar data for
+# the new trading day is available by this time.
+DAILY_REFRESH_HOUR_ET = 5
+
+EASTERN_TZ = pytz.timezone("US/Eastern")
 
 
 # ============================================================================
@@ -63,19 +76,24 @@ class RTPRClient:
             api_key="rtpr_abc123...",
             tickers=["*"],               # or ["AAPL", "TSLA"]
             on_article=handle_article,
+            on_new_day=earnings.setup,   # optional — called at 5 AM ET daily
         )
         client.run()  # Blocks forever, calls handle_article for each article
 
     Parameters:
-        api_key (str):     Your RTPR API key.
-        tickers (list):    Tickers to subscribe to. Use ["*"] for all.
-        on_article (func): Callback function — called with a dict for each article.
+        api_key (str):       Your RTPR API key.
+        tickers (list):      Tickers to subscribe to. Use ["*"] for all.
+        on_article (func):   Callback — called with a dict for each article.
+        on_new_day (func):   Optional. Called once per day at DAILY_REFRESH_HOUR_ET
+                             (5 AM ET by default). Use this to reload the earnings
+                             calendar so a long-running bot stays current.
     """
 
-    def __init__(self, api_key, tickers, on_article):
+    def __init__(self, api_key, tickers, on_article, on_new_day=None):
         self.api_key = api_key
         self.tickers = tickers
         self.on_article = on_article
+        self.on_new_day = on_new_day
 
         # Build the WebSocket URL with the API key as a query parameter.
         # RTPR authenticates via this query param (not a header).
@@ -83,6 +101,11 @@ class RTPRClient:
 
         # Track reconnect attempts for exponential backoff
         self._reconnect_delay = INITIAL_RECONNECT_DELAY
+
+        # Track which calendar date we last loaded so we only refresh once
+        # per day (not on every ping). Starts as None so the first day is
+        # handled by main.py's explicit earnings.setup() call at startup.
+        self._last_loaded_date = date.today()
 
     # ========================================================================
     # WebSocket Event Handlers
@@ -144,8 +167,11 @@ class RTPRClient:
             # ---- Heartbeat: reply with pong to stay connected ----
             # RTPR sends a ping every ~30 seconds. If we don't reply
             # within 90 seconds, the server closes the connection.
+            # We also use the ping as a heartbeat tick to check whether
+            # it's time to reload the earnings calendar for a new day.
             elif msg_type == "ping":
                 ws.send(json.dumps({"type": "pong"}))
+                self._check_daily_refresh()
 
             # ---- New article: pass to the callback ----
             elif msg_type == "article":
@@ -197,6 +223,49 @@ class RTPRClient:
         """
         print(f"[RTPR] WebSocket closed (code={close_status_code}, "
               f"reason={close_msg})")
+
+    # ========================================================================
+    # Daily Refresh
+    # ========================================================================
+
+    def _check_daily_refresh(self):
+        """
+        Called on every ping (every ~30 seconds). Checks whether a new
+        trading day has started and whether it's at or past DAILY_REFRESH_HOUR_ET
+        (5 AM ET by default). If both are true and on_new_day was provided,
+        calls on_new_day() to reload the earnings calendar and estimates.
+
+        Why on ping?
+            The WebSocket ping is the only recurring event we get for free
+            from the main loop — no extra thread needed. 5 AM ET has no
+            earnings press releases, so there is no risk of the refresh
+            overlapping with article processing (everything runs in the same
+            thread in the same order).
+
+        Why 5 AM ET?
+            Finnhub and FMP calendar data for the new trading day is available
+            by then. Pre-market earnings (typically 6-8 AM ET) won't arrive
+            until after the refresh, so estimates are ready in time.
+        """
+        if self.on_new_day is None:
+            return
+
+        from datetime import datetime as _dt
+        now_et = _dt.now(EASTERN_TZ)
+        today = now_et.date()
+
+        # Only refresh once per calendar day, and only after the target hour.
+        if today != self._last_loaded_date and now_et.hour >= DAILY_REFRESH_HOUR_ET:
+            print(
+                f"\n[RTPR] New trading day detected ({today}). "
+                f"Reloading earnings calendar at {now_et.strftime('%H:%M ET')}..."
+            )
+            try:
+                self.on_new_day()
+                self._last_loaded_date = today
+                print(f"[RTPR] Earnings calendar refreshed for {today}.")
+            except Exception as e:
+                print(f"[RTPR] Daily refresh failed: {e} — will retry on next ping.")
 
     # ========================================================================
     # Main Run Loop (with auto-reconnect)

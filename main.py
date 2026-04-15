@@ -12,7 +12,11 @@ What it does (in order):
     4. For each incoming article, checks for earnings surprises
     5. Prints an alert when a company beats or misses estimates
 
-The bot runs continuously until you press Ctrl+C to stop it.
+The bot runs continuously until you press Ctrl+C to stop it. You can leave
+it running overnight — at 5:00 AM ET each day the earnings calendar for the
+new trading day is automatically reloaded (the server sends a ping every
+~30 seconds, and we use that heartbeat to check whether a refresh is due).
+
 See the README for detailed setup instructions.
 """
 
@@ -104,10 +108,15 @@ def main():
     # Create the WebSocket client. We subscribe to ALL tickers ("*")
     # because we need to see articles for every company reporting today.
     # The earnings.on_article() function filters to only relevant ones.
+    #
+    # on_new_day=earnings.setup wires up the daily 5 AM ET calendar refresh.
+    # The client calls it automatically when the date changes — no extra
+    # thread needed, it piggybacks on the server's ping heartbeat.
     client = RTPRClient(
         api_key=rtpr_api_key,
         tickers=["*"],
         on_article=earnings.on_article,
+        on_new_day=earnings.setup,
     )
 
     try:
